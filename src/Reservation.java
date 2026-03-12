@@ -66,6 +66,16 @@ class RoomInventory {
     public int getAvailability(String roomType) {
         return inventory.getOrDefault(roomType, 0);
     }
+
+    public void decreaseAvailability(String roomType) {
+        inventory.put(roomType, inventory.get(roomType) - 1);
+    }
+
+    public void displayInventory() {
+        for (String type : inventory.keySet()) {
+            System.out.println(type + " Available: " + inventory.get(type));
+        }
+    }
 }
 
 class BookingRequest {
@@ -77,31 +87,81 @@ class BookingRequest {
         this.guestName = guestName;
         this.roomType = roomType;
     }
-
-    public void displayRequest() {
-        System.out.println("Guest: " + guestName + " requested " + roomType);
-    }
 }
 
 class BookingQueue {
 
-    private Queue<BookingRequest> requestQueue;
+    private Queue<BookingRequest> queue;
 
     public BookingQueue() {
-        requestQueue = new LinkedList<>();
+        queue = new LinkedList<>();
     }
 
     public void addRequest(BookingRequest request) {
-        requestQueue.offer(request);
-        System.out.println("Request added to queue.");
+        queue.offer(request);
     }
 
-    public void displayQueue() {
+    public BookingRequest getNextRequest() {
+        return queue.poll();
+    }
 
-        System.out.println("\nCurrent Booking Queue:");
+    public boolean isEmpty() {
+        return queue.isEmpty();
+    }
+}
 
-        for (BookingRequest r : requestQueue) {
-            r.displayRequest();
+class BookingService {
+
+    private RoomInventory inventory;
+    private Set<String> allocatedRoomIds;
+    private HashMap<String, Set<String>> roomAllocations;
+
+    public BookingService(RoomInventory inventory) {
+        this.inventory = inventory;
+        allocatedRoomIds = new HashSet<>();
+        roomAllocations = new HashMap<>();
+    }
+
+    public void processBookings(BookingQueue queue) {
+
+        int roomCounter = 1;
+
+        while (!queue.isEmpty()) {
+
+            BookingRequest request = queue.getNextRequest();
+
+            if (inventory.getAvailability(request.roomType) > 0) {
+
+                String roomId;
+
+                do {
+                    roomId = request.roomType.replace(" ", "") + "-" + roomCounter++;
+                } while (allocatedRoomIds.contains(roomId));
+
+                allocatedRoomIds.add(roomId);
+
+                roomAllocations
+                        .computeIfAbsent(request.roomType, k -> new HashSet<>())
+                        .add(roomId);
+
+                inventory.decreaseAvailability(request.roomType);
+
+                System.out.println("Reservation Confirmed for "
+                        + request.guestName + " | Room ID: " + roomId);
+
+            } else {
+                System.out.println("Reservation Failed for "
+                        + request.guestName + " | No rooms available");
+            }
+        }
+    }
+
+    public void displayAllocations() {
+
+        System.out.println("\nAllocated Rooms:");
+
+        for (String type : roomAllocations.keySet()) {
+            System.out.println(type + " -> " + roomAllocations.get(type));
         }
     }
 }
@@ -110,30 +170,24 @@ public class Reservation {
 
     public static void main(String[] args) {
 
-        System.out.println("=== Book My Stay App: Use Case 5 ===\n");
-
-        Room single = new SingleRoom();
-        Room doubleRoom = new DoubleRoom();
-        Room suite = new SuiteRoom();
-
-        single.displayDetails();
-        doubleRoom.displayDetails();
-        suite.displayDetails();
+        System.out.println("=== Book My Stay App: Use Case 6 ===\n");
 
         RoomInventory inventory = new RoomInventory();
 
         BookingQueue queue = new BookingQueue();
 
-        BookingRequest r1 = new BookingRequest("Alice", "Single Room");
-        BookingRequest r2 = new BookingRequest("Bob", "Suite Room");
-        BookingRequest r3 = new BookingRequest("Charlie", "Double Room");
+        queue.addRequest(new BookingRequest("Ash", "Single Room"));
+        queue.addRequest(new BookingRequest("Sam", "Suite Room"));
+        queue.addRequest(new BookingRequest("Yagyawalk", "Double Room"));
+        queue.addRequest(new BookingRequest("Hola", "Suite Room"));
 
-        queue.addRequest(r1);
-        queue.addRequest(r2);
-        queue.addRequest(r3);
+        BookingService bookingService = new BookingService(inventory);
 
-        queue.displayQueue();
+        bookingService.processBookings(queue);
 
-        System.out.println("\nRequests stored in FIFO order. No inventory updated.");
+        bookingService.displayAllocations();
+
+        System.out.println("\nRemaining Inventory:");
+        inventory.displayInventory();
     }
 }
