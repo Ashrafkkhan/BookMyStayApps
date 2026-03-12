@@ -1,7 +1,8 @@
 import java.util.HashMap;
+import java.util.Map;
 
-// Abstract Room class
 abstract class Room {
+
     protected String type;
     protected int beds;
     protected double price;
@@ -13,10 +14,14 @@ abstract class Room {
     }
 
     public abstract void displayDetails();
+
+    public String getType() {
+        return type;
+    }
 }
 
-// Single Room
 class SingleRoom extends Room {
+
     public SingleRoom() {
         super("Single Room", 1, 50.0);
     }
@@ -27,8 +32,8 @@ class SingleRoom extends Room {
     }
 }
 
-// Double Room
 class DoubleRoom extends Room {
+
     public DoubleRoom() {
         super("Double Room", 2, 90.0);
     }
@@ -39,8 +44,8 @@ class DoubleRoom extends Room {
     }
 }
 
-// Suite Room
 class SuiteRoom extends Room {
+
     public SuiteRoom() {
         super("Suite Room", 3, 150.0);
     }
@@ -51,12 +56,10 @@ class SuiteRoom extends Room {
     }
 }
 
-// Centralized Inventory Manager
 class RoomInventory {
 
     private HashMap<String, Integer> inventory;
 
-    // Constructor initializes inventory
     public RoomInventory() {
         inventory = new HashMap<>();
 
@@ -65,58 +68,62 @@ class RoomInventory {
         inventory.put("Suite Room", 2);
     }
 
-    // Get availability
     public int getAvailability(String roomType) {
         return inventory.getOrDefault(roomType, 0);
     }
 
-    // Update availability
-    public void updateAvailability(String roomType, int newCount) {
-        inventory.put(roomType, newCount);
+    public Map<String, Integer> getInventory() {
+        return inventory;
     }
 
-    // Display full inventory
-    public void displayInventory() {
-        System.out.println("=== Current Room Inventory ===");
+    public void updateAvailability(String roomType, int count) {
+        inventory.put(roomType, count);
+    }
+}
 
-        for (String roomType : inventory.keySet()) {
-            System.out.println(roomType + " Available: " + inventory.get(roomType));
+class SearchService {
+
+    private RoomInventory inventory;
+
+    public SearchService(RoomInventory inventory) {
+        this.inventory = inventory;
+    }
+
+    public void searchAvailableRooms(Room[] rooms) {
+
+        System.out.println("=== Available Rooms ===\n");
+
+        for (Room room : rooms) {
+
+            int available = inventory.getAvailability(room.getType());
+
+            if (available > 0) {
+                room.displayDetails();
+                System.out.println("Available: " + available);
+                System.out.println();
+            }
         }
     }
 }
 
-// Main class
 public class Reservation {
 
     public static void main(String[] args) {
 
-        System.out.println("=== Book My Stay App: Use Case 3 ===\n");
+        System.out.println("=== Book My Stay App: Use Case 4 ===\n");
 
-        // Create rooms
         Room single = new SingleRoom();
         Room doubleRoom = new DoubleRoom();
         Room suite = new SuiteRoom();
 
-        // Display room details
-        single.displayDetails();
-        doubleRoom.displayDetails();
-        suite.displayDetails();
+        Room[] rooms = {single, doubleRoom, suite};
 
-        System.out.println();
-
-        // Initialize centralized inventory
         RoomInventory inventory = new RoomInventory();
 
-        // Display availability
-        System.out.println("Single Room Available: " + inventory.getAvailability("Single Room"));
-        System.out.println("Double Room Available: " + inventory.getAvailability("Double Room"));
-        System.out.println("Suite Room Available: " + inventory.getAvailability("Suite Room"));
+        SearchService searchService = new SearchService(inventory);
 
-        System.out.println();
+        searchService.searchAvailableRooms(rooms);
 
-        // Display full inventory
-        inventory.displayInventory();
-
-        System.out.println("\nApplication execution complete. Exiting.");
+        System.out.println("Search completed. No system state modified.");
     }
 }
