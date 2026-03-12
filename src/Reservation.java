@@ -1,5 +1,4 @@
-import java.util.HashMap;
-import java.util.Map;
+import java.util.*;
 
 abstract class Room {
 
@@ -26,7 +25,6 @@ class SingleRoom extends Room {
         super("Single Room", 1, 50.0);
     }
 
-    @Override
     public void displayDetails() {
         System.out.println(type + " | Beds: " + beds + " | Price: $" + price);
     }
@@ -38,7 +36,6 @@ class DoubleRoom extends Room {
         super("Double Room", 2, 90.0);
     }
 
-    @Override
     public void displayDetails() {
         System.out.println(type + " | Beds: " + beds + " | Price: $" + price);
     }
@@ -50,7 +47,6 @@ class SuiteRoom extends Room {
         super("Suite Room", 3, 150.0);
     }
 
-    @Override
     public void displayDetails() {
         System.out.println(type + " | Beds: " + beds + " | Price: $" + price);
     }
@@ -62,7 +58,6 @@ class RoomInventory {
 
     public RoomInventory() {
         inventory = new HashMap<>();
-
         inventory.put("Single Room", 5);
         inventory.put("Double Room", 3);
         inventory.put("Suite Room", 2);
@@ -71,37 +66,42 @@ class RoomInventory {
     public int getAvailability(String roomType) {
         return inventory.getOrDefault(roomType, 0);
     }
+}
 
-    public Map<String, Integer> getInventory() {
-        return inventory;
+class BookingRequest {
+
+    String guestName;
+    String roomType;
+
+    public BookingRequest(String guestName, String roomType) {
+        this.guestName = guestName;
+        this.roomType = roomType;
     }
 
-    public void updateAvailability(String roomType, int count) {
-        inventory.put(roomType, count);
+    public void displayRequest() {
+        System.out.println("Guest: " + guestName + " requested " + roomType);
     }
 }
 
-class SearchService {
+class BookingQueue {
 
-    private RoomInventory inventory;
+    private Queue<BookingRequest> requestQueue;
 
-    public SearchService(RoomInventory inventory) {
-        this.inventory = inventory;
+    public BookingQueue() {
+        requestQueue = new LinkedList<>();
     }
 
-    public void searchAvailableRooms(Room[] rooms) {
+    public void addRequest(BookingRequest request) {
+        requestQueue.offer(request);
+        System.out.println("Request added to queue.");
+    }
 
-        System.out.println("=== Available Rooms ===\n");
+    public void displayQueue() {
 
-        for (Room room : rooms) {
+        System.out.println("\nCurrent Booking Queue:");
 
-            int available = inventory.getAvailability(room.getType());
-
-            if (available > 0) {
-                room.displayDetails();
-                System.out.println("Available: " + available);
-                System.out.println();
-            }
+        for (BookingRequest r : requestQueue) {
+            r.displayRequest();
         }
     }
 }
@@ -110,20 +110,30 @@ public class Reservation {
 
     public static void main(String[] args) {
 
-        System.out.println("=== Book My Stay App: Use Case 4 ===\n");
+        System.out.println("=== Book My Stay App: Use Case 5 ===\n");
 
         Room single = new SingleRoom();
         Room doubleRoom = new DoubleRoom();
         Room suite = new SuiteRoom();
 
-        Room[] rooms = {single, doubleRoom, suite};
+        single.displayDetails();
+        doubleRoom.displayDetails();
+        suite.displayDetails();
 
         RoomInventory inventory = new RoomInventory();
 
-        SearchService searchService = new SearchService(inventory);
+        BookingQueue queue = new BookingQueue();
 
-        searchService.searchAvailableRooms(rooms);
+        BookingRequest r1 = new BookingRequest("Alice", "Single Room");
+        BookingRequest r2 = new BookingRequest("Bob", "Suite Room");
+        BookingRequest r3 = new BookingRequest("Charlie", "Double Room");
 
-        System.out.println("Search completed. No system state modified.");
+        queue.addRequest(r1);
+        queue.addRequest(r2);
+        queue.addRequest(r3);
+
+        queue.displayQueue();
+
+        System.out.println("\nRequests stored in FIFO order. No inventory updated.");
     }
 }
