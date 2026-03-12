@@ -86,7 +86,7 @@ class RoomInventory {
 }
 
 // Main class
-public class UseCase3InventorySetup {
+public class Reservation {
 
     public static void main(String[] args) {
 
