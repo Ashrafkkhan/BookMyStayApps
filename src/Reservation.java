@@ -1,5 +1,9 @@
 import java.util.*;
 
+class InvalidBookingException extends Exception{
+    InvalidBookingException(String msg){super(msg);}
+}
+
 class BookingRequest{
     String guest,room;
     BookingRequest(String g,String r){guest=g;room=r;}
@@ -19,7 +23,7 @@ class BookingHistory{
 
 class BookingService{
     Map<String,Integer> inventory=new HashMap<>();
-    Map<String,String> guestReservation=new HashMap<>();
+    Map<String,String> reservations=new HashMap<>();
     Queue<BookingRequest> queue=new LinkedList<>();
     BookingHistory history;
     int counter=1;
@@ -31,28 +35,35 @@ class BookingService{
         inventory.put("Suite Room",2);
     }
 
-    void addRequest(String guest,String room){
-        queue.offer(new BookingRequest(guest,room));
+    void addRequest(String g,String r){queue.offer(new BookingRequest(g,r));}
+
+    void validate(BookingRequest r) throws InvalidBookingException{
+        if(!inventory.containsKey(r.room))
+            throw new InvalidBookingException("Invalid room type: "+r.room);
+        if(inventory.get(r.room)<=0)
+            throw new InvalidBookingException("No rooms available for "+r.room);
     }
 
     void process(){
         while(!queue.isEmpty()){
             BookingRequest r=queue.poll();
-            if(inventory.getOrDefault(r.room,0)>0){
+            try{
+                validate(r);
+
                 String id=r.room.replace(" ","")+"-"+counter++;
                 inventory.put(r.room,inventory.get(r.room)-1);
-                guestReservation.put(r.guest,id);
+                reservations.put(r.guest,id);
                 history.add(new ReservationRecord(id,r.guest,r.room));
+
                 System.out.println("Confirmed "+r.guest+" -> "+id);
-            }else{
-                System.out.println("Failed "+r.guest);
+
+            }catch(InvalidBookingException e){
+                System.out.println("Booking Failed for "+r.guest+" : "+e.getMessage());
             }
         }
     }
 
-    String getReservation(String guest){
-        return guestReservation.get(guest);
-    }
+    String getReservation(String guest){return reservations.get(guest);}
 
     void showInventory(){
         System.out.println("\nInventory:");
@@ -116,7 +127,7 @@ public class Reservation{
         service.addRequest("Ash","Single Room");
         service.addRequest("Sam","Suite Room");
         service.addRequest("Yagyawalk","Double Room");
-        service.addRequest("Hola","Suite Room");
+        service.addRequest("Hola","VIP Room");
 
         service.process();
 
@@ -125,7 +136,6 @@ public class Reservation{
 
         addon.add(id,new AddOnService("Breakfast",15));
         addon.add(id,new AddOnService("Pickup",40));
-        addon.add(id,new AddOnService("Spa",30));
 
         System.out.println("\nServices for "+id);
         addon.show(id);
