@@ -1,7 +1,7 @@
 import java.util.*;
 
 class InvalidBookingException extends Exception{
-    InvalidBookingException(String msg){super(msg);}
+    InvalidBookingException(String m){super(m);}
 }
 
 class BookingRequest{
@@ -10,20 +10,24 @@ class BookingRequest{
 }
 
 class ReservationRecord{
-    String id,guest,room;
+    String id,guest,room,status="ACTIVE";
     ReservationRecord(String i,String g,String r){id=i;guest=g;room=r;}
-    public String toString(){return id+" | "+guest+" | "+room;}
+    public String toString(){return id+" | "+guest+" | "+room+" | "+status;}
 }
 
 class BookingHistory{
     List<ReservationRecord> list=new ArrayList<>();
     void add(ReservationRecord r){list.add(r);}
+    ReservationRecord find(String id){
+        for(ReservationRecord r:list) if(r.id.equals(id)) return r;
+        return null;
+    }
     List<ReservationRecord> get(){return list;}
 }
 
 class BookingService{
     Map<String,Integer> inventory=new HashMap<>();
-    Map<String,String> reservations=new HashMap<>();
+    Map<String,String> guestReservation=new HashMap<>();
     Queue<BookingRequest> queue=new LinkedList<>();
     BookingHistory history;
     int counter=1;
@@ -37,9 +41,9 @@ class BookingService{
 
     void addRequest(String g,String r){queue.offer(new BookingRequest(g,r));}
 
-    void validate(BookingRequest r) throws InvalidBookingException{
+    void validate(BookingRequest r)throws InvalidBookingException{
         if(!inventory.containsKey(r.room))
-            throw new InvalidBookingException("Invalid room type: "+r.room);
+            throw new InvalidBookingException("Invalid room type "+r.room);
         if(inventory.get(r.room)<=0)
             throw new InvalidBookingException("No rooms available for "+r.room);
     }
@@ -52,18 +56,19 @@ class BookingService{
 
                 String id=r.room.replace(" ","")+"-"+counter++;
                 inventory.put(r.room,inventory.get(r.room)-1);
-                reservations.put(r.guest,id);
+                guestReservation.put(r.guest,id);
+
                 history.add(new ReservationRecord(id,r.guest,r.room));
 
                 System.out.println("Confirmed "+r.guest+" -> "+id);
 
-            }catch(InvalidBookingException e){
+            }catch(Exception e){
                 System.out.println("Booking Failed for "+r.guest+" : "+e.getMessage());
             }
         }
     }
 
-    String getReservation(String guest){return reservations.get(guest);}
+    String getReservation(String guest){return guestReservation.get(guest);}
 
     void showInventory(){
         System.out.println("\nInventory:");
@@ -72,28 +77,38 @@ class BookingService{
     }
 }
 
-class AddOnService{
-    String name; double cost;
-    AddOnService(String n,double c){name=n;cost=c;}
-}
+class CancellationService{
+    BookingHistory history;
+    Map<String,Integer> inventory;
+    Stack<String> rollbackStack=new Stack<>();
 
-class AddOnServiceManager{
-    Map<String,List<AddOnService>> map=new HashMap<>();
-
-    void add(String id,AddOnService s){
-        map.computeIfAbsent(id,k->new ArrayList<>()).add(s);
+    CancellationService(BookingHistory h,Map<String,Integer> inv){
+        history=h;
+        inventory=inv;
     }
 
-    double total(String id){
-        double t=0;
-        for(AddOnService s:map.getOrDefault(id,new ArrayList<>()))
-            t+=s.cost;
-        return t;
+    void cancel(String reservationId){
+        ReservationRecord r=history.find(reservationId);
+
+        if(r==null){
+            System.out.println("Cancellation Failed: Reservation not found");
+            return;
+        }
+
+        if(r.status.equals("CANCELLED")){
+            System.out.println("Cancellation Failed: Already cancelled");
+            return;
+        }
+
+        rollbackStack.push(r.id);
+        inventory.put(r.room,inventory.get(r.room)+1);
+        r.status="CANCELLED";
+
+        System.out.println("Cancelled Reservation "+r.id);
     }
 
-    void show(String id){
-        for(AddOnService s:map.getOrDefault(id,new ArrayList<>()))
-            System.out.println(s.name+" "+s.cost);
+    void showRollbackStack(){
+        System.out.println("\nRollback Stack: "+rollbackStack);
     }
 }
 
@@ -106,16 +121,6 @@ class BookingReport{
         for(ReservationRecord r:history.get())
             System.out.println(r);
     }
-
-    void report(){
-        Map<String,Integer> m=new HashMap<>();
-        for(ReservationRecord r:history.get())
-            m.put(r.room,m.getOrDefault(r.room,0)+1);
-
-        System.out.println("\nReport:");
-        for(String k:m.keySet())
-            System.out.println(k+" : "+m.get(k));
-    }
 }
 
 public class Reservation{
@@ -127,23 +132,19 @@ public class Reservation{
         service.addRequest("Ash","Single Room");
         service.addRequest("Sam","Suite Room");
         service.addRequest("Yagyawalk","Double Room");
-        service.addRequest("Hola","VIP Room");
 
         service.process();
 
-        AddOnServiceManager addon=new AddOnServiceManager();
-        String id=service.getReservation("Ash");
+        CancellationService cancelService=
+                new CancellationService(history,service.inventory);
 
-        addon.add(id,new AddOnService("Breakfast",15));
-        addon.add(id,new AddOnService("Pickup",40));
+        String id=service.getReservation("Sam");
 
-        System.out.println("\nServices for "+id);
-        addon.show(id);
-        System.out.println("Total Cost: "+addon.total(id));
+        cancelService.cancel(id);
+        cancelService.showRollbackStack();
 
         BookingReport report=new BookingReport(history);
         report.showHistory();
-        report.report();
 
         service.showInventory();
     }
