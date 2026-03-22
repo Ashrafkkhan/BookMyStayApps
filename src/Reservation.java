@@ -1,4 +1,5 @@
 import java.util.*;
+import java.io.*;
 
 class BookingException extends Exception{
     BookingException(String m){super(m);}
@@ -9,10 +10,18 @@ class BookingRequest{
     BookingRequest(String g,String r){guest=g;room=r;}
 }
 
-class ReservationRecord{
+class ReservationRecord implements Serializable{
     String id,guest,room,status="ACTIVE";
     ReservationRecord(String i,String g,String r){id=i;guest=g;room=r;}
     public String toString(){return id+" | "+guest+" | "+room+" | "+status;}
+}
+
+class SystemState implements Serializable{
+    Map<String,Integer> inventory;
+    List<ReservationRecord> history;
+    SystemState(Map<String,Integer> i,List<ReservationRecord> h){
+        inventory=i;history=h;
+    }
 }
 
 class BookingQueue{
@@ -29,7 +38,7 @@ class Inventory{
         rooms.put("Suite Room",2);
     }
     synchronized boolean available(String r){
-        return rooms.containsKey(r) && rooms.get(r)>0;
+        return rooms.containsKey(r)&&rooms.get(r)>0;
     }
     synchronized void decrease(String r){
         rooms.put(r,rooms.get(r)-1);
@@ -37,28 +46,16 @@ class Inventory{
     synchronized void increase(String r){
         rooms.put(r,rooms.get(r)+1);
     }
-    void show(){
-        System.out.println("\nInventory:");
-        for(String k:rooms.keySet())
-            System.out.println(k+" : "+rooms.get(k));
-    }
 }
 
 class BookingHistory{
     List<ReservationRecord> list=new ArrayList<>();
-    synchronized void add(ReservationRecord r){
-        list.add(r);
-    }
+    synchronized void add(ReservationRecord r){list.add(r);}
     synchronized ReservationRecord find(String id){
         for(ReservationRecord r:list)
             if(r.id.equals(id))
                 return r;
         return null;
-    }
-    void show(){
-        System.out.println("\nHistory:");
-        for(ReservationRecord r:list)
-            System.out.println(r);
     }
 }
 
@@ -69,8 +66,7 @@ class BookingService{
     int counter=1;
 
     BookingService(Inventory i,BookingHistory h){
-        inv=i;
-        history=h;
+        inv=i;history=h;
     }
 
     synchronized void allocate(BookingRequest r){
@@ -105,8 +101,7 @@ class CancellationService{
     Stack<String> stack=new Stack<>();
 
     CancellationService(BookingHistory h,Inventory i){
-        history=h;
-        inv=i;
+        history=h;inv=i;
     }
 
     void cancel(String id){
@@ -127,10 +122,6 @@ class CancellationService{
         r.status="CANCELLED";
 
         System.out.println("Cancelled "+id);
-    }
-
-    void showStack(){
-        System.out.println("\nRollback Stack: "+stack);
     }
 }
 
@@ -153,21 +144,55 @@ class BookingProcessor extends Thread{
     }
 }
 
+class PersistenceService{
+    static String FILE="hotel_state.dat";
+
+    static void saveState(Inventory inv,BookingHistory history){
+        try{
+            ObjectOutputStream out=new ObjectOutputStream(new FileOutputStream(FILE));
+            out.writeObject(new SystemState(inv.rooms,history.list));
+            out.close();
+            System.out.println("\nState saved to file");
+        }catch(Exception e){
+            System.out.println("Save failed");
+        }
+    }
+
+    static SystemState loadState(){
+        try{
+            ObjectInputStream in=new ObjectInputStream(new FileInputStream(FILE));
+            SystemState state=(SystemState)in.readObject();
+            in.close();
+            System.out.println("State restored from file");
+            return state;
+        }catch(Exception e){
+            System.out.println("No previous state found");
+            return null;
+        }
+    }
+}
+
 public class Reservation{
     public static void main(String[] args){
 
         Inventory inventory=new Inventory();
         BookingHistory history=new BookingHistory();
-        BookingQueue queue=new BookingQueue();
 
+        SystemState saved=PersistenceService.loadState();
+        if(saved!=null){
+            inventory.rooms=saved.inventory;
+            history.list=saved.history;
+        }
+
+        BookingQueue queue=new BookingQueue();
         BookingService service=new BookingService(inventory,history);
 
         queue.add(new BookingRequest("Ash","Single Room"));
         queue.add(new BookingRequest("Sam","Suite Room"));
-        queue.add(new BookingRequest("Yagyawalk","Suite Room"));
-        queue.add(new BookingRequest("Rohit","Double Room"));
-        queue.add(new BookingRequest("samm","Single Room"));
-        queue.add(new BookingRequest("Sara","Suite Room"));
+        queue.add(new BookingRequest("Kamal","Suite Room"));
+        queue.add(new BookingRequest("Lajwab","Double Room"));
+        queue.add(new BookingRequest("Rahul","Single Room"));
+        queue.add(new BookingRequest("SaOoora","Suite Room"));
         queue.add(new BookingRequest("Test","VIP Room"));
 
         Thread t1=new BookingProcessor(queue,service,"Thread-1");
@@ -185,12 +210,17 @@ public class Reservation{
         }catch(Exception e){}
 
         CancellationService cancel=new CancellationService(history,inventory);
-
         String id=service.getReservation("Sam");
         cancel.cancel(id);
 
-        cancel.showStack();
-        history.show();
-        inventory.show();
+        System.out.println("\nHistory:");
+        for(ReservationRecord r:history.list)
+            System.out.println(r);
+
+        System.out.println("\nInventory:");
+        for(String k:inventory.rooms.keySet())
+            System.out.println(k+" : "+inventory.rooms.get(k));
+
+        PersistenceService.saveState(inventory,history);
     }
 }
